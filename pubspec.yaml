@@ -1,0 +1,35 @@
+name: mimodose
+description: "Medicação de pessoas e animais, uma caderneta para cada um."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fontes/OFL-Archivo.txt
+    - assets/fontes/OFL-ArchivoNarrow.txt
+  fonts:
+    - family: Archivo
+      fonts:
+        - asset: assets/fontes/Archivo-400.ttf
+          weight: 400
+        - asset: assets/fontes/Archivo-700.ttf
+          weight: 700
+        - asset: assets/fontes/Archivo-800.ttf
+          weight: 800
+    - family: ArchivoNarrow
+      fonts:
+        - asset: assets/fontes/ArchivoNarrow-700.ttf
+          weight: 700
