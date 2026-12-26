@@ -4,11 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mimodose/componentes/avisos.dart';
 import 'package:mimodose/componentes/carimbo.dart';
 import 'package:mimodose/dados/armazem.dart';
+import 'package:mimodose/dados/avisos.dart';
 import 'package:mimodose/dados/exemplo.dart';
 import 'package:mimodose/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+import 'avisos_falsos.dart';
 
 final agora = DateTime(2026, 12, 26, 9, 40);
 
@@ -17,6 +20,7 @@ Future<void> abrir(
   double escala = 1,
   bool escuro = false,
   DateTime? relogio,
+  AvisosFalsos? avisos,
 }) async {
   t.view.physicalSize = const Size(360, 780);
   t.view.devicePixelRatio = 1;
@@ -30,6 +34,7 @@ Future<void> abrir(
     MimodoseApp(
       key: UniqueKey(),
       armazem: Armazem(),
+      avisos: avisos ?? AvisosFalsos(),
       relogio: () => relogio ?? agora,
     ),
   );
@@ -234,5 +239,25 @@ void main() {
     await tocar(t, find.byTooltip('Nova caderneta'));
     await tocar(t, find.text('Animal'));
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('avisos desligados: mostra a faixa e liga ao tocar', (t) async {
+    final avisos = AvisosFalsos(atual: EstadoAvisos.desligados);
+    await abrir(t, avisos: avisos);
+    expect(avisos.plano, isNull);
+    await tocar(t, find.text('Avisos desligados'));
+    expect(find.text('Avisos desligados'), findsNothing);
+    expect(avisos.plano!.marcar, isNotEmpty);
+  });
+
+  testWidgets('tocar num aviso abre a caderneta certa', (t) async {
+    final avisos = AvisosFalsos(abertura: 'Mimi');
+    await abrir(t, avisos: avisos);
+    expect(find.text('Gata'), findsOneWidget);
+    avisos.tocar!('João');
+    await t.pumpAndSettle();
+    expect(find.text('Não usar: ibuprofeno'), findsOneWidget);
+    await tocar(t, find.byTooltip('Voltar'));
+    expect(find.text('Cadernetas'), findsOneWidget);
   });
 }

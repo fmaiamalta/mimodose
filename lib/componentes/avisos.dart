@@ -120,47 +120,55 @@ class FaixaNaoUsar extends StatelessWidget {
   }
 }
 
-class AvisoAtraso extends StatelessWidget {
-  const AvisoAtraso({
+/// Aviso amarelo: atraso de uma toma ou algo por resolver.
+class FaixaAviso extends StatelessWidget {
+  const FaixaAviso({
     super.key,
-    required this.nome,
-    required this.atraso,
-    required this.toma,
+    required this.titulo,
+    required this.texto,
+    this.aoTocar,
   });
 
-  final String nome;
-  final String atraso;
-  final String toma;
+  final String titulo;
+  final String texto;
+  final VoidCallback? aoTocar;
 
   @override
   Widget build(BuildContext context) {
     final c = context.cores;
-    return Container(
-      padding: const EdgeInsets.all(Espaco.e20),
-      decoration: BoxDecoration(
+    return Semantics(
+      button: aoTocar != null,
+      child: Material(
         color: c.atrasadaFundo,
         borderRadius: Raio.folha,
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.schedule, size: 32, color: c.atrasada),
-          const SizedBox(width: Espaco.e12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: aoTocar,
+          child: Padding(
+            padding: const EdgeInsets.all(Espaco.e20),
+            child: Row(
               children: [
-                Text(
-                  '$nome, atrasada $atraso',
-                  style: Textos.textoForte.copyWith(color: c.atrasada),
-                ),
-                Text(
-                  doseUnida(toma),
-                  style: Textos.texto.copyWith(color: c.atrasada),
+                Icon(Icons.schedule, size: 32, color: c.atrasada),
+                const SizedBox(width: Espaco.e12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        titulo,
+                        style: Textos.textoForte.copyWith(color: c.atrasada),
+                      ),
+                      Text(
+                        doseUnida(texto),
+                        style: Textos.texto.copyWith(color: c.atrasada),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

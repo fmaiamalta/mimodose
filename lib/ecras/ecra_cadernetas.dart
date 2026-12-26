@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../componentes/avisos.dart';
 import '../componentes/capa.dart';
+import '../dados/avisos.dart';
 import '../dados/caderneta.dart';
 import '../dados/exemplo.dart';
 import '../design/cores.dart';
@@ -11,9 +13,14 @@ import 'ecra_folha.dart';
 import 'folha_nova_caderneta.dart';
 
 class EcraCadernetas extends StatelessWidget {
-  const EcraCadernetas({super.key, required this.cadernetas});
+  const EcraCadernetas({
+    super.key,
+    required this.cadernetas,
+    required this.gestor,
+  });
 
   final Cadernetas cadernetas;
+  final GestorAvisos gestor;
 
   @override
   Widget build(BuildContext context) {
@@ -53,6 +60,10 @@ class EcraCadernetas extends StatelessWidget {
               ),
               const SizedBox(height: Espaco.e20),
               if (cadernetas.lista.isEmpty) ..._vazio(context, agora),
+              ListenableBuilder(
+                listenable: gestor,
+                builder: (context, _) => _avisos(),
+              ),
               for (final (i, c) in cadernetas.lista.indexed)
                 Padding(
                   padding: const EdgeInsets.only(bottom: Espaco.e12),
@@ -61,6 +72,37 @@ class EcraCadernetas extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Só aparece se houver tomas para avisar e algo por resolver.
+  Widget _avisos() {
+    final comHoras = cadernetas.lista.any(
+      (c) => c.emUso.any((m) => m.horas.isNotEmpty),
+    );
+    final texto = switch (gestor.estado) {
+      EstadoAvisos.aVerificar || EstadoAvisos.ligados => null,
+      EstadoAvisos.desligados => (
+        'Avisos desligados',
+        'Toca para receberes um aviso à hora de cada toma.',
+      ),
+      EstadoAvisos.aproximados => (
+        'Os avisos podem chegar tarde',
+        'Toca e autoriza “Alarmes e lembretes”.',
+      ),
+      EstadoAvisos.falhou => (
+        'Não consegui marcar os avisos',
+        'Toca para tentar outra vez.',
+      ),
+    };
+    if (!comHoras || texto == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Espaco.e12),
+      child: FaixaAviso(
+        titulo: texto.$1,
+        texto: texto.$2,
+        aoTocar: gestor.ligar,
       ),
     );
   }
