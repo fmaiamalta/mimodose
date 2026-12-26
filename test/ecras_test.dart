@@ -3,13 +3,20 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mimodose/componentes/avisos.dart';
 import 'package:mimodose/componentes/carimbo.dart';
+import 'package:mimodose/dados/armazem.dart';
 import 'package:mimodose/dados/exemplo.dart';
 import 'package:mimodose/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+final agora = DateTime(2026, 12, 26, 9, 40);
 
 Future<void> abrir(
   WidgetTester t, {
   double escala = 1,
   bool escuro = false,
+  DateTime? relogio,
 }) async {
   t.view.physicalSize = const Size(360, 780);
   t.view.devicePixelRatio = 1;
@@ -21,11 +28,12 @@ Future<void> abrir(
   addTearDown(t.platformDispatcher.clearAllTestValues);
   await t.pumpWidget(
     MimodoseApp(
-      cadernetas: cadernetasDeExemplo(
-        relogio: () => DateTime(2026, 12, 26, 9, 40),
-      ),
+      key: UniqueKey(),
+      armazem: Armazem(),
+      relogio: () => relogio ?? agora,
     ),
   );
+  await t.pumpAndSettle();
 }
 
 Future<void> tocar(WidgetTester t, Finder f) async {
@@ -51,6 +59,12 @@ Future<void> abrirMedicamentosDaMimi(WidgetTester t) async {
 }
 
 void main() {
+  setUp(() async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    await Armazem().escrever(cadernetasDeExemplo(agora));
+  });
+
   setUpAll(() async {
     for (final (familia, pesos) in [
       ('Archivo', ['Archivo-400', 'Archivo-700', 'Archivo-800']),
@@ -157,4 +171,68 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('o carimbo continua lá depois de fechar e abrir', (t) async {
+    await abrir(t);
+    await tocar(t, find.text('Avó Rosa'));
+    await tocar(t, find.text('Carimbar').first);
+    await abrir(t);
+    await tocar(t, find.text('Avó Rosa'));
+    expect(find.text('09:40'), findsOneWidget);
+
+    await abrir(t, relogio: DateTime(2026, 12, 27, 8));
+    await tocar(t, find.text('Avó Rosa'));
+    expect(find.text('Domingo, 27 de dezembro'), findsOneWidget);
+    expect(find.byType(Carimbo), findsNothing);
+  });
+
+  testWidgets('cria uma caderneta de animal e guarda-a', (t) async {
+    await Armazem().escrever([]);
+    await abrir(t);
+    await tocar(t, find.text('Criar caderneta'));
+    await tocar(t, find.text('Animal'));
+    await tocar(t, find.text('Criar caderneta').last);
+    expect(find.text('Escreve o nome.'), findsOneWidget);
+    expect(find.text('Escreve que animal é.'), findsOneWidget);
+    await t.enterText(find.byType(TextField).at(0), 'Bobi');
+    await t.enterText(find.byType(TextField).at(1), 'Cão');
+    await tocar(t, find.text('Criar caderneta').last);
+    final c = (await Armazem().ler()).single;
+    expect((c.nome, c.especie, c.animal), ('Bobi', 'Cão', true));
+    await tocar(t, find.text('Bobi'));
+    expect(find.text('Não há tomas para hoje.'), findsOneWidget);
+  });
+
+  testWidgets('retirar e apagar pedem confirmação', (t) async {
+    await abrir(t);
+    await tocar(t, find.text('Avó Rosa'));
+    await tocar(t, find.text('Não usar: penicilina'));
+    await tocar(t, find.text('Retirar'));
+    await tocar(t, find.text('Cancelar'));
+    expect(find.text('Penicilina'), findsOneWidget);
+    await tocar(t, find.text('Retirar'));
+    await tocar(t, find.text('Retirar').last);
+    expect(find.text('Penicilina'), findsNothing);
+    await tocar(t, find.byTooltip('Voltar'));
+    await tocar(t, find.text('Apagar caderneta'));
+    await tocar(t, find.text('Apagar'));
+    expect(find.text('Avó Rosa'), findsNothing);
+    expect((await Armazem().ler()).map((c) => c.nome), ['João', 'Mimi']);
+  });
+
+  testWidgets('dados ilegíveis não são apagados', (t) async {
+    final prefs = SharedPreferencesAsync();
+    await prefs.setString(Armazem.chave, '{estragado');
+    await abrir(t);
+    expect(find.text('Não consegui abrir as cadernetas'), findsOneWidget);
+    expect(find.text('Cadernetas'), findsNothing);
+    expect(await prefs.getString(Armazem.chave), '{estragado');
+  });
+
+  testWidgets('nova caderneta cabe com texto a 200%', (t) async {
+    await abrir(t, escala: 2);
+    await tocar(t, find.byTooltip('Nova caderneta'));
+    await tocar(t, find.text('Animal'));
+    expect(t.takeException(), isNull);
+  });
 }

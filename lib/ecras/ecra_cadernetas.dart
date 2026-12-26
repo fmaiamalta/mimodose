@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../componentes/capa.dart';
 import '../dados/caderneta.dart';
+import '../dados/exemplo.dart';
+import '../design/cores.dart';
 import '../design/medidas.dart';
 import '../design/textos.dart';
 import 'com_cadernetas.dart';
 import 'ecra_folha.dart';
+import 'folha_nova_caderneta.dart';
 
 class EcraCadernetas extends StatelessWidget {
   const EcraCadernetas({super.key, required this.cadernetas});
@@ -21,11 +24,35 @@ class EcraCadernetas extends StatelessWidget {
           builder: (context, agora) => ListView(
             padding: const EdgeInsets.all(Espaco.e20),
             children: [
-              Semantics(
-                header: true,
-                child: const Text('Cadernetas', style: Textos.titulo),
+              Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: const Text('Cadernetas', style: Textos.titulo),
+                    ),
+                  ),
+                  IconButton.outlined(
+                    tooltip: 'Nova caderneta',
+                    iconSize: 28,
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    style: IconButton.styleFrom(
+                      foregroundColor: context.cores.texto,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: Raio.folha,
+                      ),
+                      side: BorderSide(color: context.cores.texto, width: 2),
+                    ),
+                    onPressed: () => _nova(context),
+                    icon: const Icon(Icons.add),
+                  ),
+                ],
               ),
               const SizedBox(height: Espaco.e20),
+              if (cadernetas.lista.isEmpty) ..._vazio(context, agora),
               for (final (i, c) in cadernetas.lista.indexed)
                 Padding(
                   padding: const EdgeInsets.only(bottom: Espaco.e12),
@@ -38,8 +65,36 @@ class EcraCadernetas extends StatelessWidget {
     );
   }
 
+  void _nova(BuildContext context) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => FolhaNovaCaderneta(cadernetas: cadernetas),
+  );
+
+  List<Widget> _vazio(BuildContext context, DateTime agora) => [
+    const Text(
+      'Cria uma caderneta para cada pessoa ou animal. Lá dentro ficam os '
+      'medicamentos, as horas e o que não se pode usar.',
+      style: Textos.texto,
+    ),
+    const SizedBox(height: Espaco.e20),
+    FilledButton(
+      onPressed: () => _nova(context),
+      child: const Text('Criar caderneta', textAlign: TextAlign.center),
+    ),
+    const SizedBox(height: Espaco.e12),
+    OutlinedButton(
+      onPressed: () => cadernetas.juntarVarias(cadernetasDeExemplo(agora)),
+      child: const Text(
+        'Experimentar com exemplos',
+        textAlign: TextAlign.center,
+      ),
+    ),
+  ];
+
   Widget _capa(BuildContext context, Caderneta c, int indice, DateTime agora) {
-    final toma = c.seguinte;
+    final toma = c.seguinte(agora);
     final atraso = toma == null ? null : c.atraso(toma, agora);
     final hora = toma == null ? '' : horaTexto(toma.momento);
     return Capa(

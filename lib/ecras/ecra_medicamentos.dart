@@ -8,6 +8,7 @@ import '../design/medidas.dart';
 import '../design/textos.dart';
 import 'cabecalho.dart';
 import 'com_cadernetas.dart';
+import 'confirmar.dart';
 import 'folha_juntar.dart';
 
 /// "Em uso" e "Não usar", dois separadores da mesma caderneta.
@@ -46,6 +47,29 @@ class _EcraMedicamentosState extends State<EcraMedicamentos> {
             ),
     );
     if (verLista == true && mounted) setState(() => _naoUsar = true);
+  }
+
+  Future<void> _retirarMedicamento(Medicamento m) async {
+    final sim = await confirmar(
+      context,
+      titulo: 'Retirar ${doseUnida(m.nome)}?',
+      texto: 'Deixa de aparecer na folha do dia. As tomas já feitas ficam.',
+      acao: 'Retirar',
+    );
+    if (sim) widget.cadernetas.retirarMedicamento(m);
+  }
+
+  Future<void> _retirarProibido(Proibido p) async {
+    final sim = await confirmar(
+      context,
+      titulo: 'Retirar ${p.nome} de “Não usar”?',
+      texto:
+          'A app deixa de bloquear este medicamento para '
+          '${widget.caderneta.nome}. Confirma primeiro com o médico ou '
+          'veterinário.',
+      acao: 'Retirar',
+    );
+    if (sim) widget.cadernetas.retirarProibido(widget.caderneta, p);
   }
 
   @override
@@ -128,6 +152,8 @@ class _EcraMedicamentosState extends State<EcraMedicamentos> {
     for (final m in widget.caderneta.emUso)
       _Linha(
         proibido: widget.caderneta.proibido(m.nome) != null,
+        nome: m.nome,
+        aoRetirar: () => _retirarMedicamento(m),
         children: [
           Text(doseUnida(m.nome), style: Textos.medicamentoGrande),
           Text(doseUnida(m.dose), style: Textos.texto),
@@ -144,6 +170,8 @@ class _EcraMedicamentosState extends State<EcraMedicamentos> {
     for (final p in widget.caderneta.naoUsar)
       _Linha(
         proibido: true,
+        nome: p.nome,
+        aoRetirar: () => _retirarProibido(p),
         children: [
           Text(p.nome, style: Textos.medicamentoGrande),
           if (p.motivo.isNotEmpty)
@@ -161,17 +189,39 @@ class _EcraMedicamentosState extends State<EcraMedicamentos> {
 }
 
 class _Linha extends StatelessWidget {
-  const _Linha({required this.children, required this.proibido});
+  const _Linha({
+    required this.children,
+    required this.proibido,
+    required this.nome,
+    required this.aoRetirar,
+  });
 
   final List<Widget> children;
   final bool proibido;
+  final String nome;
+  final VoidCallback aoRetirar;
 
   @override
   Widget build(BuildContext context) {
     final texto = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: Espaco.e4,
-      children: children,
+      children: [
+        ...children,
+        TextButton(
+          style: TextButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            padding: EdgeInsets.zero,
+            alignment: Alignment.centerLeft,
+            foregroundColor: context.cores.texto,
+            textStyle: Textos.textoForte.copyWith(
+              decoration: TextDecoration.underline,
+            ),
+          ),
+          onPressed: aoRetirar,
+          child: Text('Retirar', semanticsLabel: 'Retirar $nome'),
+        ),
+      ],
     );
     return Container(
       padding: const EdgeInsets.all(Espaco.e20),

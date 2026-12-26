@@ -2,79 +2,81 @@ import '../design/cores.dart';
 import 'caderneta.dart';
 
 /// Dados inventados para ver a app a funcionar. Não são indicação médica.
-Cadernetas cadernetasDeExemplo({Relogio relogio = DateTime.now}) {
-  final hoje = relogio();
-  DateTime as(int h, [int min = 0, int dias = 0]) =>
-      DateTime(hoje.year, hoje.month, hoje.day + dias, h, min);
+List<Caderneta> cadernetasDeExemplo(DateTime agora) {
+  final dia = diaDaFolha(agora);
+  DateTime as(int h, int min) => DateTime(dia.year, dia.month, dia.day, h, min);
+  // Só carimba o que já passou.
+  Map<String, DateTime> feita(DateTime marcada, DateTime real) =>
+      real.isAfter(agora) ? {} : {'1@${marcada.toIso8601String()}': real};
+  const veterinaria = 'Indicado pela veterinária';
 
-  const tensao = Medicamento(
-    nome: 'Comprimido da tensão',
-    dose: '1 comprimido, com água',
-    quando: '09:00',
-  );
-  const vitamina = Medicamento(
-    nome: 'Vitamina D',
-    dose: '1 comprimido, ao jantar',
-    quando: '20:00',
-  );
-  const amoxicilina = Medicamento(
-    nome: 'Amoxicilina 500 mg',
-    dose: '1 cápsula, depois de comer',
-    quando: '08:00, 16:00 e 00:00',
-  );
-  const gotas = Medicamento(
-    nome: 'Gotas para os olhos',
-    dose: '1 gota em cada olho',
-    quando: '08:00 e 20:00',
-    nota: 'Indicado pela veterinária',
-  );
-  const desparasitante = Medicamento(
-    nome: 'Desparasitante',
-    dose: '1 comprimido',
-    quando: 'De 3 em 3 meses',
-    nota: 'Próxima toma a 15 de janeiro',
-  );
-
-  return Cadernetas([
+  return [
     Caderneta(
       nome: 'Avó Rosa',
       especie: 'Pessoa',
       cor: CorCapa.areia,
-      emUso: [tensao, vitamina],
-      naoUsar: [const Proibido(nome: 'Penicilina', motivo: 'Alergia')],
-      tomas: [
-        Toma(medicamento: tensao, momento: as(9)),
-        Toma(medicamento: vitamina, momento: as(20)),
+      medicamentos: [
+        Medicamento(
+          id: 1,
+          nome: 'Comprimido da tensão',
+          dose: '1 comprimido, com água',
+          horas: const [(9, 0)],
+        ),
+        Medicamento(
+          id: 2,
+          nome: 'Vitamina D',
+          dose: '1 comprimido, ao jantar',
+          horas: const [(20, 0)],
+        ),
       ],
+      naoUsar: [const Proibido(nome: 'Penicilina', motivo: 'Alergia')],
     ),
     Caderneta(
       nome: 'João',
       especie: 'Pessoa',
       cor: CorCapa.azul,
-      emUso: [amoxicilina],
-      naoUsar: [const Proibido(nome: 'Ibuprofeno', motivo: 'Alergia')],
-      tomas: [
-        Toma(medicamento: amoxicilina, momento: as(8), tomadaEm: as(8, 4)),
-        Toma(medicamento: amoxicilina, momento: as(16)),
-        Toma(medicamento: amoxicilina, momento: as(0, 0, 1)),
+      medicamentos: [
+        Medicamento(
+          id: 1,
+          nome: 'Amoxicilina 500 mg',
+          dose: '1 cápsula, depois de comer',
+          horas: const [(8, 0), (16, 0), (0, 0)],
+        ),
       ],
+      naoUsar: [const Proibido(nome: 'Ibuprofeno', motivo: 'Alergia')],
+      registos: feita(as(8, 0), as(8, 4)),
     ),
     Caderneta(
       nome: 'Mimi',
       especie: 'Gata',
       cor: CorCapa.laranja,
       animal: true,
-      emUso: [gotas, desparasitante],
+      medicamentos: [
+        Medicamento(
+          id: 1,
+          nome: 'Gotas para os olhos',
+          dose: '1 gota em cada olho',
+          horas: const [(8, 0), (20, 0)],
+          nota: veterinaria,
+        ),
+        Medicamento(
+          id: 2,
+          nome: 'Desparasitante',
+          dose: '1 comprimido',
+          frequencia: 'De 3 em 3 meses',
+          nota: veterinaria,
+        ),
+      ],
       naoUsar: [
         const Proibido(
           nome: 'Paracetamol',
           motivo: 'Tóxico para gatos',
-          nota: 'Indicado pela veterinária',
+          nota: veterinaria,
         ),
         const Proibido(
           nome: 'Ibuprofeno',
           motivo: 'Tóxico para gatos',
-          nota: 'Indicado pela veterinária',
+          nota: veterinaria,
         ),
         const Proibido(
           nome: 'Permetrina',
@@ -82,10 +84,7 @@ Cadernetas cadernetasDeExemplo({Relogio relogio = DateTime.now}) {
           nota: 'Existe em antiparasitários para cães',
         ),
       ],
-      tomas: [
-        Toma(medicamento: gotas, momento: as(8), tomadaEm: as(8, 10)),
-        Toma(medicamento: gotas, momento: as(20)),
-      ],
+      registos: feita(as(8, 0), as(8, 10)),
     ),
-  ], relogio: relogio);
+  ];
 }

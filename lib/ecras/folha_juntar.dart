@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../componentes/avisos.dart';
 import '../componentes/campo.dart';
 import '../dados/caderneta.dart';
-import '../design/medidas.dart';
 import '../design/textos.dart';
+import 'folha_inferior.dart';
 
 /// Formulário para juntar um medicamento a "Em uso".
 /// Fecha com true quando a pessoa quer ver a lista "Não usar".
@@ -69,7 +69,7 @@ class _FolhaJuntarMedicamentoState extends State<FolhaJuntarMedicamento> {
   Widget build(BuildContext context) {
     final proibido = _proibido;
     if (proibido != null) {
-      return _Folha(
+      return FolhaInferior(
         children: [
           Bloqueio(
             nome: widget.caderneta.nome,
@@ -87,7 +87,7 @@ class _FolhaJuntarMedicamentoState extends State<FolhaJuntarMedicamento> {
         ],
       );
     }
-    return _Folha(
+    return FolhaInferior(
       children: [
         Text('Juntar a ${widget.caderneta.nome}', style: Textos.subtitulo),
         Campo(
@@ -161,7 +161,7 @@ class _FolhaJuntarProibidoState extends State<FolhaJuntarProibido> {
   }
 
   @override
-  Widget build(BuildContext context) => _Folha(
+  Widget build(BuildContext context) => FolhaInferior(
     children: [
       Text('${widget.caderneta.nome}: não usar', style: Textos.subtitulo),
       Campo(
@@ -177,27 +177,5 @@ class _FolhaJuntarProibidoState extends State<FolhaJuntarProibido> {
         child: const Text('Juntar à lista', textAlign: TextAlign.center),
       ),
     ],
-  );
-}
-
-class _Folha extends StatelessWidget {
-  const _Folha({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: EdgeInsets.fromLTRB(
-      Espaco.e20,
-      Espaco.e32,
-      Espaco.e20,
-      Espaco.e20 + MediaQuery.viewInsetsOf(context).bottom,
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: Espaco.e20,
-      children: children,
-    ),
   );
 }

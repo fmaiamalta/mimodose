@@ -35,10 +35,17 @@ flutter test
 - Passa nomes e doses por `doseUnida()`, para "500 mg" nunca se partir em duas linhas.
 - Nenhum texto fica abaixo de 16.
 
+## Dados
+
+- `Armazem` guarda tudo num JSON com número de versão. Se mudares o formato, sobe a versão e trata a antiga.
+- As tomas não são guardadas: calculam-se a partir do horário. Só fica registada a hora real de cada carimbo.
+- A folha de um dia vai das 04:00 às 04:00, para a toma da meia-noite não desaparecer.
+
 ## Limites atuais
 
-- Os dados são de exemplo e ficam em memória: perdem-se ao fechar a app.
+- Os dados ficam só no telemóvel, sem cifra própria e sem cópia feita pela app. Desinstalar apaga-os.
+- Os medicamentos juntados na app são diários. Ainda não há dias alternados nem data de fim.
 - O bloqueio compara nomes. Não reconhece marcas (Ben-u-ron é paracetamol) nem famílias (amoxicilina é uma penicilina). Não confies nele como verificação médica.
-- Não há notificações, criação de cadernetas nem histórico.
+- Não há notificações nem ecrã de histórico. As tomas feitas já ficam guardadas.
 
 As fontes Archivo e Archivo Narrow têm licença SIL OFL, incluída em `assets/fontes`.

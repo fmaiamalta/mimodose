@@ -7,36 +7,107 @@ typedef Relogio = DateTime Function();
 /// Só avisa de atraso passados estes minutos.
 const toleranciaAtraso = Duration(minutes: 15);
 
+/// A folha de um dia vai das 04:00 às 04:00. Assim, a toma da meia-noite
+/// fica na folha do dia que acaba e não desaparece às 00:01.
+const horaViragem = 4;
+
+/// O dia da folha aberta em [agora], à meia-noite.
+DateTime diaDaFolha(DateTime agora) => DateTime(
+  agora.year,
+  agora.month,
+  agora.hour < horaViragem ? agora.day - 1 : agora.day,
+);
+
 class Medicamento {
-  const Medicamento({
+  Medicamento({
+    required this.id,
     required this.nome,
     required this.dose,
-    required this.quando,
+    this.horas = const [],
+    this.frequencia = '',
     this.nota = '',
+    this.desde,
+    this.retiradoEm,
   });
 
+  factory Medicamento.deJson(Map<String, dynamic> j) => Medicamento(
+    id: j['id'] as int,
+    nome: j['nome'] as String,
+    dose: j['dose'] as String,
+    horas: [
+      for (final h in j['horas'] as List)
+        lerHoras(h as String)?.single ??
+            (throw FormatException('Hora inválida', h)),
+    ],
+    frequencia: j['frequencia'] as String,
+    nota: j['nota'] as String,
+    desde: _data(j['desde']),
+    retiradoEm: _data(j['retiradoEm']),
+  );
+
+  final int id;
   final String nome;
   final String dose;
 
-  /// Texto para a lista, por exemplo "08:00 e 20:00".
-  final String quando;
+  /// Horas das tomas de todos os dias. Vazio se não for diário.
+  final List<(int, int)> horas;
+
+  /// Só para o que não é diário, por exemplo "De 3 em 3 meses".
+  final String frequencia;
   final String nota;
+
+  /// Não há tomas antes deste momento.
+  final DateTime? desde;
+
+  /// Fica guardado depois de retirado, para não perder as tomas já feitas.
+  DateTime? retiradoEm;
+
+  /// Texto para a lista, por exemplo "08:00 e 20:00".
+  String get quando => horas.isEmpty
+      ? frequencia
+      : juntarComE([for (final (h, m) in horas) '${_dois(h)}:${_dois(m)}']);
+
+  Map<String, dynamic> paraJson() => {
+    'id': id,
+    'nome': nome,
+    'dose': dose,
+    'horas': [for (final (h, m) in horas) '${_dois(h)}:${_dois(m)}'],
+    'frequencia': frequencia,
+    'nota': nota,
+    'desde': desde?.toIso8601String(),
+    'retiradoEm': retiradoEm?.toIso8601String(),
+  };
 }
 
 class Proibido {
   const Proibido({required this.nome, this.motivo = '', this.nota = ''});
 
+  factory Proibido.deJson(Map<String, dynamic> j) => Proibido(
+    nome: j['nome'] as String,
+    motivo: j['motivo'] as String,
+    nota: j['nota'] as String,
+  );
+
   final String nome;
   final String motivo;
   final String nota;
+
+  Map<String, dynamic> paraJson() => {
+    'nome': nome,
+    'motivo': motivo,
+    'nota': nota,
+  };
 }
 
+/// Uma toma na folha de um dia. Calculada a partir do horário, não guardada.
 class Toma {
-  Toma({required this.medicamento, required this.momento, this.tomadaEm});
+  const Toma({required this.medicamento, required this.momento, this.tomadaEm});
 
   final Medicamento medicamento;
   final DateTime momento;
-  DateTime? tomadaEm;
+  final DateTime? tomadaEm;
+
+  String get _chave => '${medicamento.id}@${momento.toIso8601String()}';
 }
 
 class Caderneta {
@@ -45,12 +116,32 @@ class Caderneta {
     required this.especie,
     required this.cor,
     this.animal = false,
-    List<Medicamento>? emUso,
+    List<Medicamento>? medicamentos,
     List<Proibido>? naoUsar,
-    List<Toma>? tomas,
-  }) : emUso = emUso ?? [],
+    Map<String, DateTime>? registos,
+  }) : medicamentos = medicamentos ?? [],
        naoUsar = naoUsar ?? [],
-       tomas = tomas ?? [];
+       _registos = registos ?? {};
+
+  factory Caderneta.deJson(Map<String, dynamic> j) => Caderneta(
+    nome: j['nome'] as String,
+    especie: j['especie'] as String,
+    cor: CorCapa.values.byName(j['cor'] as String),
+    animal: j['animal'] as bool,
+    medicamentos: [
+      for (final m in j['medicamentos'] as List)
+        Medicamento.deJson(m as Map<String, dynamic>),
+    ],
+    naoUsar: [
+      for (final p in j['naoUsar'] as List)
+        Proibido.deJson(p as Map<String, dynamic>),
+    ],
+    registos: {
+      for (final MapEntry(:key, :value)
+          in (j['registos'] as Map<String, dynamic>).entries)
+        key: DateTime.parse(value as String),
+    },
+  );
 
   final String nome;
 
@@ -58,9 +149,52 @@ class Caderneta {
   final String especie;
   final CorCapa cor;
   final bool animal;
-  final List<Medicamento> emUso;
+
+  /// Todos, incluindo os retirados. Para mostrar, usa [emUso].
+  final List<Medicamento> medicamentos;
   final List<Proibido> naoUsar;
-  final List<Toma> tomas;
+
+  /// Hora real de cada toma feita, por medicamento e hora marcada.
+  final Map<String, DateTime> _registos;
+
+  Iterable<Medicamento> get emUso =>
+      medicamentos.where((m) => m.retiradoEm == null);
+
+  Map<String, dynamic> paraJson() => {
+    'nome': nome,
+    'especie': especie,
+    'cor': cor.name,
+    'animal': animal,
+    'medicamentos': [for (final m in medicamentos) m.paraJson()],
+    'naoUsar': [for (final p in naoUsar) p.paraJson()],
+    'registos': {
+      for (final MapEntry(:key, :value) in _registos.entries)
+        key: value.toIso8601String(),
+    },
+  };
+
+  /// As tomas da folha aberta em [agora], por ordem.
+  List<Toma> tomas(DateTime agora) {
+    final dia = diaDaFolha(agora);
+    final lista = <Toma>[];
+    for (final m in medicamentos) {
+      for (final (h, min) in m.horas) {
+        final momento = DateTime(
+          dia.year,
+          dia.month,
+          h < horaViragem ? dia.day + 1 : dia.day,
+          h,
+          min,
+        );
+        final porFazer = Toma(medicamento: m, momento: momento);
+        final feita = _registos[porFazer._chave];
+        final antes = m.desde != null && momento.isBefore(m.desde!);
+        if (feita == null && (antes || m.retiradoEm != null)) continue;
+        lista.add(Toma(medicamento: m, momento: momento, tomadaEm: feita));
+      }
+    }
+    return lista..sort((a, b) => a.momento.compareTo(b.momento));
+  }
 
   /// Procura [medicamento] na lista "Não usar", sem ligar a acentos nem a
   /// maiúsculas. "Paracetamol 500 mg" encontra "paracetamol".
@@ -82,31 +216,77 @@ class Caderneta {
     return d > toleranciaAtraso ? d : null;
   }
 
-  /// A toma por fazer mais antiga, ignorando as que estão proibidas.
-  Toma? get seguinte {
-    Toma? r;
-    for (final t in tomas) {
-      if (t.tomadaEm != null || proibido(t.medicamento.nome) != null) continue;
-      if (r == null || t.momento.isBefore(r.momento)) r = t;
-    }
-    return r;
-  }
+  /// A primeira toma por fazer da folha, ignorando as que estão proibidas.
+  Toma? seguinte(DateTime agora) => tomas(agora)
+      .where((t) => t.tomadaEm == null && proibido(t.medicamento.nome) == null)
+      .firstOrNull;
 }
 
-/// Guarda as cadernetas em memória. Perdem-se ao fechar a app.
+/// Todas as cadernetas. Cada alteração é guardada logo a seguir.
 class Cadernetas extends ChangeNotifier {
-  Cadernetas(this.lista, {this.relogio = DateTime.now});
+  Cadernetas(this.lista, {this.relogio = DateTime.now, this.guardar});
 
   final List<Caderneta> lista;
   final Relogio relogio;
 
-  void alternarToma(Toma toma) {
-    toma.tomadaEm = toma.tomadaEm == null ? relogio() : null;
+  /// Escreve o estado atual. Null para não guardar nada.
+  final Future<void> Function(List<Caderneta> lista)? guardar;
+
+  /// true se a última escrita falhou. Os ecrãs avisam.
+  bool falhouGuardar = false;
+  Future<void> _fila = Future.value();
+
+  /// Termina quando não houver nada por escrever.
+  Future<void> get guardado => _fila;
+
+  void _mudou() {
     notifyListeners();
+    tentarGuardar();
   }
 
-  /// Junta um medicamento, com uma toma por hora. As horas que já passaram
-  /// só contam a partir de amanhã. Lança [StateError] se estiver proibido.
+  /// Uma escrita de cada vez, para a mais antiga nunca ficar por cima.
+  void tentarGuardar() {
+    final escrever = guardar;
+    if (escrever == null) return;
+    _fila = _fila.then((_) async {
+      var falhou = false;
+      try {
+        await escrever(lista);
+      } catch (e) {
+        debugPrint('Falha ao guardar: $e');
+        falhou = true;
+      }
+      if (falhou != falhouGuardar) {
+        falhouGuardar = falhou;
+        notifyListeners();
+      }
+    });
+  }
+
+  void juntarCaderneta(Caderneta c) {
+    lista.add(c);
+    _mudou();
+  }
+
+  void juntarVarias(Iterable<Caderneta> novas) {
+    lista.addAll(novas);
+    _mudou();
+  }
+
+  void apagarCaderneta(Caderneta c) {
+    lista.remove(c);
+    _mudou();
+  }
+
+  void alternarToma(Caderneta caderneta, Toma toma) {
+    if (caderneta._registos.remove(toma._chave) == null) {
+      caderneta._registos[toma._chave] = relogio();
+    }
+    _mudou();
+  }
+
+  /// Junta um medicamento diário. As horas de hoje que já passaram só contam
+  /// a partir de amanhã. Lança [StateError] se estiver proibido.
   void juntarMedicamento(
     Caderneta caderneta, {
     required String nome,
@@ -117,31 +297,39 @@ class Cadernetas extends ChangeNotifier {
       throw StateError('Medicamento na lista "Não usar"');
     }
     final agora = relogio();
-    final ordenadas = [...horas]
-      ..sort((a, b) => (a.$1 * 60 + a.$2).compareTo(b.$1 * 60 + b.$2));
-    final m = Medicamento(
-      nome: nome,
-      dose: dose,
-      quando: juntarComE([
-        for (final (h, min) in ordenadas) horaTexto(DateTime(0, 1, 1, h, min)),
-      ]),
-      nota: 'Desde ${agora.day} de ${meses[agora.month - 1]}',
+    int ordem((int, int) h) =>
+        (h.$1 < horaViragem ? h.$1 + 24 : h.$1) * 60 + h.$2;
+    caderneta.medicamentos.add(
+      Medicamento(
+        id: caderneta.medicamentos.fold(0, (n, m) => m.id > n ? m.id : n) + 1,
+        nome: nome,
+        dose: dose,
+        horas: [...horas]..sort((a, b) => ordem(a).compareTo(ordem(b))),
+        nota: 'Desde ${agora.day} de ${meses[agora.month - 1]}',
+        desde: agora,
+      ),
     );
-    caderneta.emUso.add(m);
-    for (final (h, min) in ordenadas) {
-      final momento = DateTime(agora.year, agora.month, agora.day, h, min);
-      if (momento.isBefore(agora)) continue;
-      caderneta.tomas.add(Toma(medicamento: m, momento: momento));
-    }
-    caderneta.tomas.sort((a, b) => a.momento.compareTo(b.momento));
-    notifyListeners();
+    _mudou();
+  }
+
+  /// Deixa de aparecer a partir de agora. As tomas já feitas ficam.
+  void retirarMedicamento(Medicamento m) {
+    m.retiradoEm = relogio();
+    _mudou();
   }
 
   void juntarProibido(Caderneta caderneta, Proibido p) {
     caderneta.naoUsar.add(p);
-    notifyListeners();
+    _mudou();
+  }
+
+  void retirarProibido(Caderneta caderneta, Proibido p) {
+    caderneta.naoUsar.remove(p);
+    _mudou();
   }
 }
+
+DateTime? _data(Object? j) => j == null ? null : DateTime.parse(j as String);
 
 const meses = [
   'janeiro',

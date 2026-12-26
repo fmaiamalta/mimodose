@@ -9,6 +9,7 @@ import '../design/medidas.dart';
 import '../design/textos.dart';
 import 'cabecalho.dart';
 import 'com_cadernetas.dart';
+import 'confirmar.dart';
 import 'ecra_medicamentos.dart';
 
 /// A folha do dia de uma só caderneta.
@@ -24,6 +25,7 @@ class EcraFolha extends StatefulWidget {
 
 class _EcraFolhaState extends State<EcraFolha> {
   late int _indice = widget.inicial;
+  bool _apagada = false;
 
   void _abrirMedicamentos({required bool naoUsar}) {
     Navigator.of(context).push(
@@ -37,6 +39,21 @@ class _EcraFolhaState extends State<EcraFolha> {
     );
   }
 
+  Future<void> _apagar(Caderneta caderneta) async {
+    final sim = await confirmar(
+      context,
+      titulo: 'Apagar a caderneta de ${caderneta.nome}?',
+      texto:
+          'Perdes os medicamentos, a lista “Não usar” e as tomas registadas. '
+          'Não dá para recuperar.',
+      acao: 'Apagar',
+    );
+    if (!sim || !mounted) return;
+    setState(() => _apagada = true);
+    Navigator.of(context).pop();
+    widget.cadernetas.apagarCaderneta(caderneta);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.cores;
@@ -45,10 +62,13 @@ class _EcraFolhaState extends State<EcraFolha> {
         child: ComCadernetas(
           cadernetas: widget.cadernetas,
           builder: (context, agora) {
-            final caderneta = widget.cadernetas.lista[_indice];
+            final lista = widget.cadernetas.lista;
+            // O ecrã está a fechar: não mostra a folha de outra pessoa.
+            if (_apagada) return const SizedBox.expand();
+            final caderneta = lista[_indice];
             return Column(
               children: [
-                Cabecalho(texto: dataTexto(agora)),
+                Cabecalho(texto: dataTexto(diaDaFolha(agora))),
                 Expanded(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,6 +116,7 @@ class _EcraFolhaState extends State<EcraFolha> {
   }
 
   Widget _folha(BuildContext context, Caderneta caderneta, DateTime agora) {
+    final tomas = caderneta.tomas(agora);
     return ListView(
       key: ValueKey(caderneta),
       padding: EdgeInsets.zero,
@@ -123,7 +144,7 @@ class _EcraFolhaState extends State<EcraFolha> {
           nomes: [for (final p in caderneta.naoUsar) p.nome.toLowerCase()],
           aoTocar: () => _abrirMedicamentos(naoUsar: true),
         ),
-        for (final t in caderneta.tomas) _linha(caderneta, t, agora),
+        for (final t in tomas) _linha(caderneta, t, agora),
         Padding(
           padding: const EdgeInsets.all(Espaco.e20),
           child: Column(
@@ -131,7 +152,7 @@ class _EcraFolhaState extends State<EcraFolha> {
             spacing: Espaco.e20,
             children: [
               Text(
-                caderneta.tomas.isEmpty
+                tomas.isEmpty
                     ? 'Não há tomas para hoje.'
                     : 'Toca no quadrado para carimbar. '
                           'Toca outra vez para anular.',
@@ -141,6 +162,18 @@ class _EcraFolhaState extends State<EcraFolha> {
                 onPressed: () => _abrirMedicamentos(naoUsar: false),
                 child: const Text(
                   'Ver medicamentos',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  foregroundColor: context.cores.naoUsar,
+                  textStyle: Textos.textoForte,
+                ),
+                onPressed: () => _apagar(caderneta),
+                child: const Text(
+                  'Apagar caderneta',
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -161,7 +194,7 @@ class _EcraFolhaState extends State<EcraFolha> {
       tomadaAs: tomada == null ? null : horaTexto(tomada),
       atraso: atraso == null ? null : duracaoTexto(atraso),
       proibida: caderneta.proibido(t.medicamento.nome) != null,
-      aoCarimbar: () => widget.cadernetas.alternarToma(t),
+      aoCarimbar: () => widget.cadernetas.alternarToma(caderneta, t),
     );
   }
 }
